@@ -1,0 +1,9 @@
+{
+  "workload": "synthetic SHA-256 calculation on one low-priority worker",
+  "max_duty_fraction": 0.7,
+  "work_start_elapsed_s": 120.000100085,
+  "work_end_elapsed_s": 360.000082806,
+  "temperature_cutoff_c": 75,
+  "highest_worker_observed_c": 71.75,
+  "stop_reason": "work_window_complete"
+}

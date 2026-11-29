@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+data/observed/*
+!data/observed/.gitkeep
+results/*
+!results/.gitkeep

@@ -1,0 +1,5 @@
+session,role,samples,missing_load,invalid_load,missing_temperature,invalid_temperature,gaps,unused_intervals,scored_intervals
+1,seed,901,1,0,0,0,0,0,900
+2,seed,901,1,0,0,0,0,0,900
+3,evaluation,901,1,0,0,0,0,0,900
+4,evaluation,481,1,0,0,0,0,0,480

@@ -1,0 +1,11 @@
+{
+  "temperature_sensor": "k10temp:Tctl",
+  "initial_c": 63.5,
+  "cpu_percent": 4.340567612687813,
+  "load_observation_s": 1.0002926840006694,
+  "assumption": "CPU utilization observed just before the forecast stays constant",
+  "aging": {
+    "reference_c": 60.0,
+    "activation_ev": 0.7
+  }
+}
