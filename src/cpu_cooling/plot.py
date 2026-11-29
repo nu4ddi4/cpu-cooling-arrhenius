@@ -161,12 +161,16 @@ def plot(directory: Path) -> Path:
         raise ValueError("plots require Matplotlib; install this project with the plots extra") from error
     validation = (directory / "temperature_validation.csv").is_file()
     chemical = (directory / "chemistry_intervals.csv").is_file()
-    if not (validation or chemical):
+    adaptive = (directory / "adaptive_predictions.csv").is_file()
+    if not (validation or chemical or adaptive):
         raise ValueError(f"no experiment CSV files in {directory}")
     target = directory / "figures"
     target.mkdir(exist_ok=True)
     if validation:
         plot_validation(plt, directory, target)
+    if adaptive:
+        from .adaptive_plot import plot_adaptive
+        plot_adaptive(plt, directory, target)
     if chemical:
         config = json.loads((directory / "run.json").read_text(encoding="utf-8"))["settings"]
         plot_chemistry(plt, directory, target, config)

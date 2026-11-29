@@ -155,6 +155,72 @@ def match_energy(settings: Settings, workload: Workload, dynamic: dict) -> dict:
     return row
 
 
+def match_aging(settings: Settings, workload: Workload, dynamic: dict) -> dict:
+    """Find an unmodified fixed speed with the same modeled aging."""
+    target = dynamic["aging_equivalent_s"]
+    row = {
+        "run_id": dynamic["run_id"], "scenario": workload.name, "policy": dynamic["policy"],
+        "horizon_s": dynamic["horizon_s"], "weight": dynamic["weight"],
+        "target_aging_s": target, "dynamic_fan_wh": dynamic["fan_wh"],
+        "fixed_rpm_ratio": None, "fixed_aging_s": None, "relative_aging_difference": None,
+        "fixed_fan_wh": None, "fan_wh_difference": None, "status": "dynamic_above_limit",
+    }
+    if not dynamic["limit_ok"]:
+        return row
+    if target <= 0:
+        row["status"] = "aging_underflow"
+        return row
+    # With temperatures at or above ambient and nonnegative heat, increasing
+    # fan speed can only lower both the temperature trajectory and aging.
+    if settings.simulation.initial_c < settings.simulation.ambient_c:
+        row["status"] = "monotonicity_not_assumed"
+        return row
+    lower, upper = settings.control.speeds[0], settings.control.speeds[-1]
+
+    def evaluate(speed):
+        fixed, _ = run_policy(settings, workload, Policy("matched_fixed", speed=speed), "", "")
+        return fixed
+
+    def feasible(fixed):
+        return fixed["limit_ok"] and not fixed["guard_overrides"]
+
+    bottom, top = evaluate(lower), evaluate(upper)
+    if not feasible(top):
+        row["status"] = "no_feasible_fixed"
+        return row
+    if target < top["aging_equivalent_s"] / (1 + settings.control.aging_tolerance):
+        row["status"] = "target_below_fixed_range"
+        return row
+    best = min(
+        (fixed for fixed in (bottom, top) if feasible(fixed)),
+        key=lambda fixed: abs(fixed["aging_equivalent_s"] - target),
+    )
+    for _ in range(20):
+        speed = (lower + upper) / 2
+        fixed = evaluate(speed)
+        valid = feasible(fixed)
+        damage = fixed["aging_equivalent_s"]
+        if valid and abs(damage - target) < abs(best["aging_equivalent_s"] - target):
+            best = fixed
+        if not valid or damage > target:
+            lower = speed
+        else:
+            upper = speed
+        if abs(best["aging_equivalent_s"] - target) <= 1e-9 * target:
+            break
+    difference = abs(best["aging_equivalent_s"] - target) / target
+    row.update(
+        fixed_rpm_ratio=best["fixed_rpm_ratio"], fixed_aging_s=best["aging_equivalent_s"],
+        fixed_fan_wh=best["fan_wh"], relative_aging_difference=difference,
+    )
+    if difference <= settings.control.aging_tolerance:
+        row["status"] = "matched"
+        row["fan_wh_difference"] = dynamic["fan_wh"] - best["fan_wh"]
+    else:
+        row["status"] = "target_outside_feasible_fixed_range"
+    return row
+
+
 def comparison_policies(settings: Settings) -> list[Policy]:
     control = settings.control
     return [
@@ -224,7 +290,7 @@ def simulate(
         from .report import write_chemistry_report
         write_chemistry_report(out, chemical_summary, settings.aging.activation_ev)
         return
-    summaries, traces, matches = [], [], []
+    summaries, traces, matches, aging_matches = [], [], [], []
     for workload in workloads:
         base_rows = []
         for policy in comparison_policies(settings):
@@ -235,6 +301,7 @@ def simulate(
             traces.extend(trace)
             if policy.speed is None:
                 matches.append(match_energy(settings, workload, row))
+                aging_matches.append(match_aging(settings, workload, row))
         mark_pareto(base_rows)
         for group, altered, weight in sensitivity_cases(settings):
             horizon = altered.control.horizon_s
@@ -252,5 +319,6 @@ def simulate(
     write_csv(out / "cooling_summary.csv", summaries)
     write_csv(out / "cooling_timeseries.csv", traces)
     write_csv(out / "equal_energy.csv", matches)
+    write_csv(out / "equal_aging.csv", aging_matches)
     from .report import write_report
-    write_report(out, chemical_summary, summaries, matches, settings)
+    write_report(out, chemical_summary, summaries, matches, settings, aging_matches)

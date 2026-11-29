@@ -38,6 +38,7 @@ cpu-cooling simulate --config configs/default.toml --integration-s 0.5 --out res
 - `chemistry_summary.csv`와 `chemistry_intervals.csv`에는 온도 이력과 등가 초가 들어갑니다.
 - `cooling_summary.csv`에는 공통 비용, 온도 지표, 팬 에너지, 열화량, 상한 개입 횟수와 시나리오별 기본 조건의 파레토 후보가 들어갑니다. 상한 보호가 개입한 고정 RPM 실행은 설정 RPM과 개입 횟수를 함께 읽습니다. `cooling_timeseries.csv`에는 기본 비교 실행의 부하, 온도, 요청·적용 RPM, 누적값이 들어갑니다.
 - `equal_energy.csv`의 `matched` 행은 같은 가상 팬 에너지에서의 비교입니다. 두 실행 모두 온도 상한을 지키고 고정 RPM이 유지됐으며 에너지가 허용 오차 1% 이내인 경우에만 열화량 차이를 계산합니다. 차이가 음수면 해당 가변 방식의 상대 열화량이 더 작습니다.
+- `equal_aging.csv`는 기본 냉각 비교에서 상대 열화량이 1% 이내로 같은 연속 고정 RPM을 찾은 결과입니다. 두 실행 모두 가상 온도 상한을 준수하고 고정 RPM에 상한 보호가 개입하지 않아야 합니다. 팬 에너지 차이가 음수면 가변 냉각의 에너지 추정치가 더 낮습니다.
 - `config.toml`은 입력 설정 사본이고 `run.json`에는 실행에 실제 사용된 설정, 입력 출처와 해시가 포함됩니다. `figures/`에는 화면 없이 생성할 수 있는 PNG가 저장됩니다. Ubuntu 기본 설치에서도 글꼴에 의존하지 않도록 그래프 축과 범례에는 영문을 사용했습니다.
 
 승인된 서버 로그를 추가하려면 CPU 사용률의 단위를 0~100%로 맞추고 `elapsed_s,cpu_percent` 열로 내보냅니다. 각 사용률 값은 그 시각에서 끝나는 관측 구간의 평균으로 해석합니다.
@@ -66,6 +67,24 @@ cpu-cooling plot --from results/observed-validation
 CSV의 CPU 사용률과 패키지 전력은 연속 관측값의 차이로 계산합니다. 패키지 카운터를 읽을 수 없거나 카운터 순환과 리셋을 구분하기 어려운 경우에는 빈칸을 남깁니다. JSON에 센서 이름, 설정, 관측 출처를 기록합니다. `Tctl`은 센서 그대로의 온도 지표로 기록합니다. 팬 센서가 여러 개면 CPU로 표시된 채널을 우선하며, 어떤 채널을 썼는지는 JSON에서 확인할 수 있습니다. 수집 중 하드웨어 제어 파일에는 쓰지 않습니다.
 
 보정은 관측된 부하를 입력으로 사용해 유휴 평형 온도, 사용률에 따른 온도 상승 폭, 시간상수 세 개를 추정합니다. 별도 검증 세션에서는 연속 구간의 첫 온도로 초기화하고, 이후 온도를 재입력하지 않고 예측합니다. `temperature_validation.json`에는 오차와 초기 온도를 유지하는 기준선의 오차가 들어갑니다. 시간상수가 탐색 경계에 있거나 부하 변화가 작으면 파라미터 해석에 주의합니다. 이 검증 범위는 관측한 장비의 온도 추세입니다.
+
+### 4. 짧은 실측을 추가하고 적응형 보정 비교
+
+기존 기록에 8분도 추가할 수 있습니다. 유휴 2분, 평소 작업 4분, 작업 종료 후 2분을 각각 기록하고 작업 시작과 종료 경과 시간을 적습니다. 아래의 120과 360은 실제 작업 경계를 기록한 값으로 바꿀 수 있습니다.
+
+```bash
+cpu-cooling collect --out data/observed/followup.csv --interval-s 1 --duration-s 480
+cpu-cooling calibrate-adaptive --train data/observed/train-1.csv data/observed/train-2.csv \
+  --evaluate data/observed/holdout.csv data/observed/followup.csv \
+  --last-work-range-s 120 360 --out results/adaptive
+cpu-cooling plot --from results/adaptive
+cpu-cooling forecast --from results/adaptive --seconds 60 --out results/live-forecast
+```
+
+- 초기 두 기록으로 동일한 계수를 구합니다. 기본 60초 구간에서는 첫 온도로 시작한 뒤 예측을 작성하고, 실측과 채점한 뒤, 누적 및 적응형 모델을 다시 맞춥니다. `observed_load`는 관측 구간 부하를 순서대로 입력하고, `persisted_load`는 시작 시점에 확보한 부하를 그대로 유지하는 예측입니다. 첫 부하가 결측이면 유지 예측에 0% 가정을 씁니다. `forecast`는 최신 보정 계수와 약 1초 동안 읽은 현재 CPU 사용률·온도를 이용해 예상 온도와 상대 열화량을 저장합니다.
+- `configs/adaptive.toml`에서 주기, 데이터 범위, 가중치, 충분한 학습에 필요한 기록량, 모델 계수와 센서 범위를 정합니다. 적응형 보정에서는 기록상 5분 이전 데이터의 기본 가중치가 절반입니다. PC가 기록을 하지 않은 시간은 이 가중치에서 제외합니다.
+- `adaptive_predictions.csv`는 구간별 입력과 예측, `adaptive_blocks.csv`는 갱신 직전 계수와의 비교, `adaptive_updates.csv`는 계수·학습 범위·연산 시간, `adaptive_summary.csv`는 전체·세션·온도 범위별 오차를 담습니다. 작업 경계를 지정했다면 마지막 세션의 유휴, 작업 및 냉각 전환 구간별 오차도 기록합니다. `adaptive_sessions.csv`에서 데이터 출처, 결측, 센서 오류와 공백 수를 확인할 수 있습니다. 현재 작업의 부하를 반영하려면 종료된 새 세션을 뒤에 추가하고 다른 출력 폴더로 다시 실행합니다.
+- 관측 온도와 예상 온도를 동일한 아레니우스 식에 대입한 상대 열화량의 차이를 비교합니다. 누적 오차는 과대·과소 추정이 상쇄될 수 있으므로 절대 구간 오차도 함께 확인합니다. 실제 CPU의 장기 손상이나 팬 성능은 이 데이터에서 검증할 수 없습니다.
 
 ## 모델 해석과 출처
 

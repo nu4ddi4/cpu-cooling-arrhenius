@@ -35,6 +35,7 @@ def write_chemistry_report(out: Path, rows: list[dict], activation_ev: float) ->
 
 def write_report(
     out: Path, chemistry: list[dict], summaries: list[dict], matches: list[dict], settings: Settings,
+    aging_matches: list[dict],
 ) -> None:
     lines = ["# 상대 열화량과 가상 냉각 비교", "", *chemistry_lines(chemistry, settings.aging.activation_ev)]
     lines.extend([
@@ -81,6 +82,9 @@ def write_report(
     lower = sum(row["aging_difference_s"] < -1e-6 for row in paired)
     higher = sum(row["aging_difference_s"] > 1e-6 for row in paired)
     total_base = sum(row["group"] == "base" for row in matches)
+    aging_pairs = [row for row in aging_matches if row["status"] == "matched"]
+    less_energy = sum(row["fan_wh_difference"] < -1e-6 for row in aging_pairs)
+    more_energy = sum(row["fan_wh_difference"] > 1e-6 for row in aging_pairs)
     lines.extend([
         "",
         "## 같은 팬 에너지에서의 비교",
@@ -91,6 +95,14 @@ def write_report(
         "",
         "에너지가 일치하지 않은 사례와 이유는 `equal_energy.csv`에서 확인할 수 있습니다. "
         "민감도 분석과 각 부하의 기본 파레토 후보는 `cooling_summary.csv`에 기록했습니다.",
+        "",
+        "## 같은 상대 열화량에서의 비교",
+        "",
+        f"유효한 고정 RPM을 찾은 비교는 {len(aging_pairs)}/{len(aging_matches)}건입니다. "
+        f"그중 가변 냉각의 팬 에너지는 고정 냉각 대비 {less_energy}건에서 작았고 "
+        f"{more_energy}건에서 컸으며 {len(aging_pairs) - less_energy - more_energy}건에서 같았습니다. "
+        "연속 RPM으로 고정 비교점을 찾았으며 두 실행 모두 가상 온도 상한을 지켰습니다. "
+        "상대 열화량의 일치 오차와 비교가 성립하지 않은 사례는 `equal_aging.csv`에 기록했습니다.",
         "",
         "## 해석 범위",
         "",

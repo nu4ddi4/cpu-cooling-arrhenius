@@ -31,6 +31,7 @@ class Control:
     weight: float
     evaluation_weight: float
     energy_tolerance: float
+    aging_tolerance: float = 0.01
 
 
 @dataclass(frozen=True)
@@ -112,9 +113,12 @@ def validate(settings: Settings) -> None:
         or control.horizon_s not in horizons
     ):
         raise ValueError("prediction horizons must be unique positive integer seconds")
-    weights = [control.weight, control.evaluation_weight, control.energy_tolerance, *sweep.weights]
+    weights = [
+        control.weight, control.evaluation_weight, control.energy_tolerance,
+        control.aging_tolerance, *sweep.weights,
+    ]
     if any(not 0 <= value <= 1 for value in weights):
-        raise ValueError("weights and energy_tolerance must be between 0 and 1")
+        raise ValueError("weights and matching tolerances must be between 0 and 1")
 
 
 def new_output(path: Path) -> None:
