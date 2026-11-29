@@ -1,0 +1,33 @@
+{
+  "evaluation_modes": {
+    "observed_load": "temperature estimated from interval load observed during the block",
+    "persisted_load": "forecast holds the last load known at block start, or zero if missing"
+  },
+  "relative_aging": "Arrhenius equivalent seconds calculated from temperature",
+  "hot_intervals": "upper band selected by measured interval end temperature",
+  "initial_temperature": "reset to the shared observed starting temperature at each block",
+  "options": {
+    "block_s": 60,
+    "expected_interval_s": 1,
+    "cumulative_sessions": 0,
+    "recent_sessions": 6,
+    "half_life_s": 300,
+    "minimum_training_s": 120,
+    "minimum_load_span": 0.02,
+    "idle_min_c": 0,
+    "full_load_max_c": 110,
+    "tau_min_s": 1,
+    "tau_max_s": 600,
+    "sensor_min_c": 0,
+    "sensor_max_c": 125,
+    "hot_c": 60
+  },
+  "aging": {
+    "reference_c": 60.0,
+    "activation_ev": 0.7
+  },
+  "last_session_work_range_s": [
+    120.000100085,
+    360.000082806
+  ]
+}

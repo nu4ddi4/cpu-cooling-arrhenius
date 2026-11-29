@@ -1,0 +1,10 @@
+history,activation_ev,duration_s,mean_c,aging_equivalent_s
+constant,0.7,3600,60.0,3600.0
+single_change,0.7,3600,60.0,4509.65610213165
+repeated_changes,0.7,3600,60.0,4509.656102131649
+constant,0.4,3600,60.0,3600.0
+single_change,0.4,3600,60.0,3871.0944380715564
+repeated_changes,0.4,3600,60.0,3871.094438071555
+constant,1.0,3600,60.0,3600.0
+single_change,1.0,3600,60.0,5579.853326264474
+repeated_changes,1.0,3600,60.0,5579.853326264475

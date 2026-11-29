@@ -1,0 +1,22 @@
+{
+  "scope": "observed temperature trend only",
+  "model": {
+    "idle_c": 43.00834610236331,
+    "rise_c": 244.5669640755143,
+    "tau_s": 8.322668597442162
+  },
+  "tau_at_search_boundary": false,
+  "expected_interval_s": 1.0,
+  "holdout_scored_samples": 900,
+  "holdout_segments": 1,
+  "temperature_model": {
+    "mae_c": 1.4595004299722052,
+    "rmse_c": 1.7278079518919367,
+    "peak_error_c": -10.943167692564344
+  },
+  "constant_temperature_baseline": {
+    "mae_c": 1.3034722222222221,
+    "rmse_c": 1.9534380304706083,
+    "peak_error_c": -17.625
+  }
+}

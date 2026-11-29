@@ -1,0 +1,19 @@
+[adaptive]
+block_s = 60
+expected_interval_s = 1
+cumulative_sessions = 0  # 0 means all evaluated history.
+recent_sessions = 6
+half_life_s = 300
+minimum_training_s = 120
+minimum_load_span = 0.02  # fraction, or two percentage points
+idle_min_c = 0
+full_load_max_c = 110
+tau_min_s = 1
+tau_max_s = 600
+sensor_min_c = 0
+sensor_max_c = 125
+hot_c = 60
+
+[aging]
+reference_c = 60.0
+activation_ev = 0.7  # Literature scenario, fixed throughout calibration.
